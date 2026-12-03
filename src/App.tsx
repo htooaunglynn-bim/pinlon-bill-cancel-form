@@ -10,6 +10,7 @@ import { HistoryPage } from '@/pages/HistoryPage';
 import { InvoicePage } from '@/pages/InvoicePage';
 import { LoginPage } from '@/pages/LoginPage';
 import { LookupPage } from '@/pages/LookupPage';
+import { FirebaseTestPage } from '@/pages/FirebaseTestPage';
 import { MobilePage } from '@/pages/MobilePage';
 import { RewardsPage } from '@/pages/RewardsPage';
 import { OnboardingPage } from '@/pages/OnboardingPage';
@@ -33,6 +34,7 @@ export default function App() {
                                 <Route path="onboarding" element={<OnboardingPage />} />
                                 <Route path="invoice" element={<InvoicePage />} />
                                 <Route path="mobile" element={<MobilePage />} />
+                                <Route path="mobile/firebase" element={<FirebaseTestPage />} />
                                 <Route path="mobile/rewards" element={<RewardsPage />} />
                                 <Route path="terminal/lookup" element={<LookupPage />} />
                                 <Route path="terminal/points" element={<PointsPage />} />

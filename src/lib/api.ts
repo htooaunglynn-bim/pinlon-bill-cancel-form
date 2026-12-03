@@ -6,7 +6,7 @@ import type { ApiPayload, ApiResult } from './types';
 const CUSTOMER_BASE = '/api/v1/customer';
 
 /** Body fields that must never reach history (OTP codes). Tokens are never in the body at all. */
-const MASKED_FIELDS = ['code'];
+const MASKED_FIELDS = ['code', 'device_token'];
 
 type LogOptions = { kind: HistoryKind; summary: string; meta?: Record<string, string> };
 
