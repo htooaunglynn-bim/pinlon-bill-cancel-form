@@ -51,6 +51,7 @@ export function LookupPage() {
     }, [isShared, qr]);
 
     const c = call.data;
+    const serviceCount = c?.distinct_services_used ?? c?.services_used?.length;
     const multiplier = c?.tier?.points_multiplier ?? 0;
     const preview = amount && c ? Math.floor((Number(amount) * multiplier) / 100) : null;
     const go = (type: 'earn' | 'redeem') => navigate(`/terminal/points?type=${type}&qr=${encodeURIComponent(qr.trim())}${type === 'earn' && amount ? `&amount=${amount}` : ''}`);
@@ -90,6 +91,29 @@ export function LookupPage() {
                         <Stat label="Multiplier" value={c.tier ? `×${c.tier.points_multiplier}` : '-'} tone="sun" />
                     </div>
 
+                    <section className="mt-6" aria-labelledby="used-services">
+                        <h3 id="used-services" className="flex items-center gap-3 font-display text-lg font-bold">
+                            Lifetime services used
+                            <ClayChip>{serviceCount ?? 'Unavailable'}</ClayChip>
+                        </h3>
+                        {c.services_used?.length ? (
+                            <ul className="mt-3 grid gap-3 lg:grid-cols-2">
+                                {c.services_used.map(({ service_id, department }) => (
+                                    <li key={service_id} className="clay-inset min-w-0 rounded-2xl bg-cream px-4 py-3">
+                                        <div className="font-semibold [overflow-wrap:anywhere]">{department}</div>
+                                        <div className="text-sm text-clay-muted">
+                                            Service ID <code className="break-all">{service_id}</code>
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : (
+                            <p className="mt-2 text-sm text-clay-muted">
+                                {serviceCount === 0 ? 'No qualifying services yet.' : 'The lookup API did not return service details.'}
+                            </p>
+                        )}
+                    </section>
+
                     <div className="mt-6">
                         <KeyValue
                             rows={[
@@ -99,9 +123,10 @@ export function LookupPage() {
                                 ['Date of birth', c.date_of_birth],
                                 ['Gender', c.gender],
                                 ['Registered', whenText(c.registered_at)],
+                                ['Tier (Myanmar)', c.tier?.name_my ?? '-'],
                                 ['Tier range', c.tier ? `${c.tier.min_points.toLocaleString()} – ${c.tier.max_points.toLocaleString()} pts` : '-'],
                                 ['Earn formula', <code key="e">{c.point_increase_formular}</code>],
-                                ['Redeem rate', <code key="r">{c.point_decrease_formular} (1 point = 1 MMK)</code>],
+                                ['Redeem rate', <code key="r">{c.point_decrease_formular}{c.point_decrease_formular === '1:1' ? ' (1 point = 1 MMK)' : ''}</code>],
                             ]}
                         />
                     </div>

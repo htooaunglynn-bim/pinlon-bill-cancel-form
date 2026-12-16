@@ -43,6 +43,8 @@ export type CustomerLookup = {
     points_balance: number;
     registered_at: string | null;
     tier: CustomerTier | null;
+    distinct_services_used?: number;
+    services_used?: { service_id: string; department: string }[];
     point_decrease_formular: string;
     point_increase_formular: string;
 };
