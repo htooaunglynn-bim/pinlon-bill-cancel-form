@@ -38,7 +38,7 @@ export function PointsPage() {
     const amountNum = Number(amount);
     const pointsNum = Number(points);
     const errors = {
-        qr: qr.trim() ? undefined : 'Scan the customer QR first.',
+        qr: qr.trim() ? undefined : 'Scan the customer QR or barcode first.',
         amount: type === 'earn' && !(amountNum >= 1 && amountNum <= 100_000_000) ? 'Amount must be between 1 and 100,000,000 MMK.' : undefined,
         points: type === 'redeem' && !(Number.isInteger(pointsNum) && pointsNum >= 1 && pointsNum <= 10_000_000) ? 'Points must be a whole number between 1 and 10,000,000.' : undefined,
         reference: !reference.trim() ? 'Reference is required.' : reference.length > 100 ? 'At most 100 characters.' : undefined,
@@ -111,15 +111,15 @@ export function PointsPage() {
                 }
             >
                 <form onSubmit={submit} className="grid gap-5 sm:grid-cols-2" noValidate>
-                    <ClayField label="Customer QR" htmlFor="qr" className="sm:col-span-2">
+                    <ClayField label="Customer QR or barcode" htmlFor="qr" className="sm:col-span-2">
                         <ActiveQrBanner value={qr} onUse={setQr} onDismiss={() => setQr('')} expired={qrExpired} />
-                        <QrInput id="qr" value={qr} onChange={setQr} placeholder="POSSCAN…" invalid={!!show('qr')} />
+                        <QrInput allowCode128 id="qr" value={qr} onChange={setQr} placeholder="POSSCAN…" invalid={!!show('qr')} />
                         <FieldError>{show('qr')}</FieldError>
                         <p className="mt-1.5 text-sm text-clay-muted">
                             {qr.trim() ? (
                                 <>Not sure who it is? <Link to={`/terminal/lookup?qr=${encodeURIComponent(qr)}`} className="font-semibold text-lav-deep underline">Look up first</Link>.</>
                             ) : (
-                                <>No QR? <Link to="/mobile" className="font-semibold text-lav-deep underline">Get one from the customer app →</Link></>
+                                <>No customer code? <Link to="/mobile" className="font-semibold text-lav-deep underline">Get one from the customer app →</Link></>
                             )}
                         </p>
                     </ClayField>

@@ -17,6 +17,7 @@ export type CustomerSession = {
 
 /** The most recent POS scan QR generated on the Mobile page, shared with the terminal pages. */
 export type ActiveQr = {
+    uuid?: string;
     qr: string;
     expiresAt: string;
     name: string;

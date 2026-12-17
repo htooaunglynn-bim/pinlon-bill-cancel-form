@@ -7,6 +7,7 @@ type Props = {
     /** Base name for downloaded files. */
     filename?: string;
     size?: number;
+    source?: { url: string; format: 'qr' | 'barcode' };
     /** Hide the action buttons (used inside print sheets). */
     bare?: boolean;
     onPrint?: () => void;
@@ -43,8 +44,9 @@ export function QrImage({ value, size = 220 }: { value: string; size?: number })
     );
 }
 
-export function QrPreview({ value, filename = 'qr', size = 240, bare = false, onPrint, emptyText = 'Fill in the form to see the QR.', onAction }: Props) {
-    const svg = useQrSvg(value);
+export function QrPreview({ value, filename = 'qr', size = 240, bare = false, onPrint, emptyText = 'Fill in the form to see the QR.', onAction, source }: Props) {
+    const barcode = source?.format === 'barcode';
+    const svg = useQrSvg(barcode ? null : value);
     const [copied, setCopied] = useState(false);
 
     async function copy() {
@@ -61,20 +63,26 @@ export function QrPreview({ value, filename = 'qr', size = 240, bare = false, on
 
     async function png() {
         if (!value) return;
-        downloadDataUrl(await qrPng(value), `${safeFilename(filename)}.png`);
+        downloadDataUrl(source?.url ?? await qrPng(value), `${safeFilename(filename)}.png`);
         onAction?.('png');
     }
 
     function svgFile() {
-        if (!svg) return;
-        downloadText(svg, `${safeFilename(filename)}.svg`, 'image/svg+xml');
+        if (barcode && source) {
+            downloadDataUrl(source.url, `${safeFilename(filename)}.svg`);
+        } else if (svg) {
+            downloadText(svg, `${safeFilename(filename)}.svg`, 'image/svg+xml');
+        }
         onAction?.('svg');
     }
 
     return (
         <div className="flex flex-col items-center gap-4">
-            <div className="clay-inset flex items-center justify-center rounded-clay bg-cream p-4" style={{ width: size + 32, height: size + 32 }}>
-                {value && svg ? (
+            <div className="clay-inset flex items-center justify-center rounded-clay bg-cream p-4" style={barcode ? { width: '100%' } : { width: size + 32, height: size + 32 }}>
+                {source ? (
+                    <img src={source.url} alt={barcode ? 'POS Code 128 barcode' : 'POS QR code'}
+                        className={barcode ? 'block h-auto max-w-full' : 'block'} width={barcode ? undefined : size} />
+                ) : value && svg ? (
                     <div
                         role="img"
                         aria-label="QR code"
@@ -94,7 +102,7 @@ export function QrPreview({ value, filename = 'qr', size = 240, bare = false, on
             {!bare ? (
                 <div className="grid w-full grid-cols-2 gap-2.5 sm:grid-cols-4 print-hide">
                     <ClayButton tone="ghost" compact type="button" onClick={copy} disabled={!value}>{copied ? 'Copied!' : 'Copy'}</ClayButton>
-                    <ClayButton tone="ghost" compact type="button" onClick={png} disabled={!value}>PNG</ClayButton>
+                    {!barcode ? <ClayButton tone="ghost" compact type="button" onClick={png} disabled={!value}>PNG</ClayButton> : null}
                     <ClayButton tone="ghost" compact type="button" onClick={svgFile} disabled={!value}>SVG</ClayButton>
                     <ClayButton tone="secondary" compact type="button" onClick={() => { onAction?.('print'); (onPrint ?? (() => window.print()))(); }} disabled={!value}>Print</ClayButton>
                 </div>

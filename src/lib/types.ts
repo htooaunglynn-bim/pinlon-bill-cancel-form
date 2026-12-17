@@ -133,6 +133,7 @@ export type OtpVerifyResult = {
 };
 
 export type PosScanQrResult = {
+    uuid?: string;
     qr_image: string;
     qr_string: string;
     token: string;

@@ -58,24 +58,24 @@ export function LookupPage() {
 
     return (
         <div className="space-y-7">
-            <PageHeader title="Customer lookup" subtitle="Scan the customer's in-app POS QR to see who they are before earning or redeeming." />
+            <PageHeader title="Customer lookup" subtitle="Scan the customer's POS QR or barcode to see who they are before earning or redeeming." />
 
             <ClayCard
-                title="Scan customer QR"
+                title="Scan customer code"
                 icon="staff"
                 tone="lav"
                 intro={<p>The QR comes from <strong>Pay at POS</strong> in the Pinlon app. It is valid for 5 minutes and is used up by the first earn or redeem. Lookups don't use it up.</p>}
             >
                 <form onSubmit={submit} className="space-y-4">
                     <ActiveQrBanner value={qr} onUse={setQr} onDismiss={() => setQr('')} expired={expired} />
-                    <ClayField label="QR content" htmlFor="qr">
-                        <QrInput id="qr" value={qr} onChange={setQr} placeholder="POSSCAN…PS0123…" />
+                    <ClayField label="Customer QR or barcode" htmlFor="qr">
+                        <QrInput allowCode128 id="qr" value={qr} onChange={setQr} placeholder="POSSCAN…PS0123…" />
                         {!qr.trim() ? (
                             <p className="mt-1.5 text-sm text-clay-muted">
-                                No QR? <Link to="/mobile" className="font-semibold text-lav-deep underline">Get one from the customer app →</Link>
+                                No customer code? <Link to="/mobile" className="font-semibold text-lav-deep underline">Get one from the customer app →</Link>
                             </p>
                         ) : null}
-                        {qr.trim() && !parsed ? <FieldWarning>This doesn't look like a POSSCAN customer QR. The server will probably reject it.</FieldWarning> : null}
+                        {qr.trim() && !parsed ? <FieldWarning>This code does not match the POSSCAN format. The server will probably reject it.</FieldWarning> : null}
                         {parsed?.legacy ? <FieldWarning>Legacy QR format. Still accepted, but ask the customer to update the app.</FieldWarning> : null}
                     </ClayField>
                     <ClayButton type="submit" disabled={!qr.trim() || call.busy}>{call.busy ? 'Looking up…' : 'Look up customer'}</ClayButton>

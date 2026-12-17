@@ -38,7 +38,7 @@ export function MobilePage() {
         <div className="space-y-7">
             <PageHeader
                 title="Customer app"
-                subtitle="Act as the customer's Pinlon app: sign in with a phone number and OTP, then show the POS QR the terminal scans."
+                subtitle="Act as the customer's Pinlon app: sign in with a phone number and OTP, then show the QR or barcode at the counter."
             />
 
             <Steps step={step} />
@@ -60,7 +60,7 @@ function Steps({ step }: { step: Step }) {
     const items: { key: Step; label: string }[] = [
         { key: 'phone', label: 'Phone' },
         { key: 'code', label: 'Code' },
-        { key: 'qr', label: 'POS QR' },
+        { key: 'qr', label: 'POS code' },
     ];
     const index = items.findIndex((i) => i.key === step);
     return (
@@ -247,17 +247,59 @@ function CodeStep({ phone, initialExpiresAt, onBack }: { phone: string; initialE
     );
 }
 
+type PosCodeFormat = 'qr' | 'barcode';
+
+function PosCodePreview({ qr, format, filename, accessToken }: {
+    qr: PosScanQrResult;
+    format: PosCodeFormat;
+    filename: string;
+    accessToken: string;
+}) {
+    const { tenant } = useTenant();
+    const [image, setImage] = useState('');
+    const [failed, setFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+
+    useEffect(() => {
+        if (!qr.uuid) return;
+        let current = true;
+        customerApi<{ image: string }>(tenant, `/pos-scan/${encodeURIComponent(qr.uuid)}/${format}`, {
+            token: accessToken,
+        }).then((result) => {
+            if (!current) return;
+            if (result.ok && result.payload.data?.image) setImage(result.payload.data.image);
+            else setFailed(true);
+        });
+        return () => { current = false; };
+    }, [tenant, qr.uuid, format, accessToken, attempt]);
+
+    if (!qr.uuid) return <QrPreview value={qr.qr_string} size={220} filename={filename} />;
+    if (image) {
+        return <QrPreview value={qr.qr_string} size={220} filename={`${filename}-${format}`} source={{ url: image, format }} />;
+    }
+    if (failed) {
+        return (
+            <div className="space-y-2 text-center">
+                <p role="alert">Unable to load the POS code.</p>
+                <ClayButton type="button" tone="ghost" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>Retry</ClayButton>
+            </div>
+        );
+    }
+    return <p role="status" className="text-center">Loading POS code…</p>;
+}
+
 function QrStep({ onSignedOut }: { onSignedOut: () => void }) {
     const { tenant } = useTenant();
     const { session, signOut, forget, updateProfile, activeQr, setActiveQr } = useCustomerSession();
     const gen = usePosCall<PosScanQrResult>('customer');
+    const [format, setFormat] = useState<PosCodeFormat>('qr');
     // Coming back to this page while a QR is still live shows it again, countdown and all.
     const [qr, setQr] = useState<PosScanQrResult | null>(() =>
-        activeQr ? { qr_string: activeQr.qr, expires_at: activeQr.expiresAt, qr_image: '', token: '' } : null,
+        activeQr ? { uuid: activeQr.uuid, qr_string: activeQr.qr, expires_at: activeQr.expiresAt, qr_image: '', token: '' } : null,
     );
     const expiresAtMs = qr?.expires_at ? new Date(qr.expires_at).getTime() : null;
     const left = useCountdown(expiresAtMs);
-    const expired = !!qr && expiresAtMs !== null && left <= 1;
+    const expired = !!qr && expiresAtMs !== null && left === 0;
     // The shared QR is cleared after a successful earn/redeem: the token is spent.
     const used = !!qr && !expired && activeQr?.qr !== qr.qr_string;
 
@@ -285,13 +327,15 @@ function QrStep({ onSignedOut }: { onSignedOut: () => void }) {
                 token: session.token,
                 log: { kind: 'qr-posscan', summary: `POS QR for ${c.name} (${c.member_code})`, meta: { member: c.member_code } },
             }),
-            () => 'POS QR ready. Valid for 5 minutes, single use.',
+            () => 'POS code ready for a single earn or redeem.',
         );
         const data = result.payload.data;
         if (result.ok && data) {
             setQr(data);
+            setFormat('qr');
             // Share it with the terminal pages until it expires or is used.
             setActiveQr({
+                uuid: data.uuid,
                 qr: data.qr_string,
                 expiresAt: data.expires_at ?? new Date(Date.now() + 5 * 60_000).toISOString(),
                 name: c.name,
@@ -333,7 +377,7 @@ function QrStep({ onSignedOut }: { onSignedOut: () => void }) {
             </ClayCard>
 
             <ClayCard
-                title="POS QR"
+                title="POS code"
                 icon="coin"
                 tone="sun"
                 delay={0.05}
@@ -341,18 +385,27 @@ function QrStep({ onSignedOut }: { onSignedOut: () => void }) {
             >
                 {!qr ? (
                     <div className="space-y-4">
-                        <p className="text-[15px] text-clay-muted">The customer shows this QR at the counter. The POS scans it to look them up and earn or redeem points.</p>
-                        <ClayButton type="button" onClick={() => void generate()} disabled={gen.busy}>{gen.busy ? 'Generating…' : 'Generate POS QR'}</ClayButton>
+                        <p className="text-[15px] text-clay-muted">The customer shows the QR or barcode at the counter. The POS scans it to look them up and earn or redeem points.</p>
+                        <ClayButton type="button" onClick={() => void generate()} disabled={gen.busy}>{gen.busy ? 'Generating…' : 'Generate POS code'}</ClayButton>
                     </div>
                 ) : (
                     <div className="space-y-5">
-                        <div className={expired ? 'opacity-35 grayscale transition' : 'transition'}>
-                            <QrPreview value={qr.qr_string} size={220} filename={`posscan-${c.member_code}`} />
-                        </div>
+                        {!expired && !used ? (
+                            <>
+                                {qr.uuid ? (
+                                    <div role="group" aria-label="POS code format" className="flex justify-center gap-2">
+                                        <ClayButton type="button" compact aria-pressed={format === 'qr'} tone={format === 'qr' ? 'primary' : 'ghost'} onClick={() => setFormat('qr')}>QR</ClayButton>
+                                        <ClayButton type="button" compact aria-pressed={format === 'barcode'} tone={format === 'barcode' ? 'primary' : 'ghost'} onClick={() => setFormat('barcode')}>Barcode</ClayButton>
+                                    </div>
+                                ) : null}
+                                <PosCodePreview key={`${qr.uuid ?? qr.qr_string}-${format}`} qr={qr} format={format}
+                                    accessToken={session.token} filename={`posscan-${c.member_code}`} />
+                            </>
+                        ) : null}
                         {expired ? (
-                            <p className="text-center font-display font-semibold text-pink-deep">This QR has expired. Generate a new one.</p>
+                            <p className="text-center font-display font-semibold text-pink-deep">This code has expired. Generate a new one.</p>
                         ) : used ? (
-                            <p className="text-center font-display font-semibold text-clay-muted">This QR was used for an earn or redeem. Generate a new one.</p>
+                            <p className="text-center font-display font-semibold text-clay-muted">This code was used for an earn or redeem. Generate a new one.</p>
                         ) : (
                             <>
                             <p className="clay-inset rounded-blob bg-mint/25 px-4 py-2.5 text-center text-sm">
@@ -366,7 +419,7 @@ function QrStep({ onSignedOut }: { onSignedOut: () => void }) {
                             </>
                         )}
                         <ClayButton tone={expired || used ? 'primary' : 'ghost'} type="button" onClick={() => void generate()} disabled={gen.busy}>
-                            {gen.busy ? 'Generating…' : expired || used ? 'Generate new QR' : 'Replace with a new QR'}
+                            {gen.busy ? 'Generating…' : expired || used ? 'Generate a new POS code' : 'Replace with a new POS code'}
                         </ClayButton>
                     </div>
                 )}

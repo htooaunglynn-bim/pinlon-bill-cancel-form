@@ -28,8 +28,12 @@ function maskBody(body: Record<string, unknown> | undefined): Record<string, unk
 }
 
 /** Strips secrets (access tokens) out of a response before it is stored in history. */
-function maskResponse(payload: ApiPayload<unknown>): unknown {
+function maskResponse(payload: ApiPayload<unknown>, kind: HistoryKind): unknown {
     const data = payload.data;
+    if (kind === 'qr-posscan' && data && typeof data === 'object') {
+        const { token, qr_string, qr_image, ...details } = data as Record<string, unknown>;
+        return { ...payload, data: details };
+    }
     if (data && typeof data === 'object' && 'access_token' in (data as Record<string, unknown>)) {
         return { ...payload, data: { ...(data as Record<string, unknown>), access_token: '••••••' } };
     }
@@ -74,7 +78,7 @@ async function request<T>(tenant: Tenant, base: string, path: string, options: R
             status: result.status,
             ms: result.ms,
             request: { method, path: base + path, query, body: maskBody(json) },
-            response: result.networkError ? { error: result.networkError } : maskResponse(result.payload),
+            response: result.networkError ? { error: result.networkError } : maskResponse(result.payload, log.kind),
             meta: log.meta,
         });
     }
