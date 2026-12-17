@@ -9,11 +9,12 @@ type Props = {
     onChange: (value: string) => void;
     placeholder?: string;
     invalid?: boolean;
+    allowCode128?: boolean;
     describedBy?: string;
 };
 
 /** Text field for a scanned QR string, with a camera/image scan button. USB scanners type into it directly. */
-export function QrInput({ id, value, onChange, placeholder, invalid, describedBy }: Props) {
+export function QrInput({ id, value, onChange, placeholder, invalid, describedBy, allowCode128 }: Props) {
     const [scanning, setScanning] = useState(false);
     const close = useCallback(() => setScanning(false), []);
 
@@ -35,7 +36,7 @@ export function QrInput({ id, value, onChange, placeholder, invalid, describedBy
                     Scan
                 </ClayButton>
             </div>
-            <QrScannerModal open={scanning} onClose={close} onResult={onChange} />
+            <QrScannerModal open={scanning} allowCode128={allowCode128} onClose={close} onResult={onChange} />
         </>
     );
 }
