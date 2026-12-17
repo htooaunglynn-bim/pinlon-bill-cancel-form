@@ -273,7 +273,11 @@ function PosCodePreview({ qr, format, filename, accessToken }: {
         return () => { current = false; };
     }, [tenant, qr.uuid, format, accessToken, attempt]);
 
-    if (!qr.uuid) return <QrPreview value={qr.qr_string} size={220} filename={filename} />;
+    if (!qr.uuid) {
+        return format === 'qr'
+            ? <QrPreview value={qr.qr_string} size={220} filename={filename} />
+            : <p role="status" className="text-center text-sm text-clay-muted">This server did not provide a barcode for this POS code. Select QR to continue.</p>;
+    }
     if (image) {
         return <QrPreview value={qr.qr_string} size={220} filename={`${filename}-${format}`} source={{ url: image, format }} />;
     }
@@ -332,7 +336,6 @@ function QrStep({ onSignedOut }: { onSignedOut: () => void }) {
         const data = result.payload.data;
         if (result.ok && data) {
             setQr(data);
-            setFormat('qr');
             // Share it with the terminal pages until it expires or is used.
             setActiveQr({
                 uuid: data.uuid,
@@ -383,6 +386,10 @@ function QrStep({ onSignedOut }: { onSignedOut: () => void }) {
                 delay={0.05}
                 actions={qr ? <ClayChip className={expired ? '!bg-pink/40' : left <= 60 ? '!bg-sun' : '!bg-mint/50'}>{expired ? 'Expired' : mmss(left)}</ClayChip> : null}
             >
+                <div role="group" aria-label="POS code format" className="mb-4 flex justify-center gap-2">
+                    <ClayButton type="button" compact aria-pressed={format === 'qr'} tone={format === 'qr' ? 'primary' : 'ghost'} onClick={() => setFormat('qr')}>QR</ClayButton>
+                    <ClayButton type="button" compact aria-pressed={format === 'barcode'} tone={format === 'barcode' ? 'primary' : 'ghost'} onClick={() => setFormat('barcode')}>Barcode</ClayButton>
+                </div>
                 {!qr ? (
                     <div className="space-y-4">
                         <p className="text-[15px] text-clay-muted">The customer shows the QR or barcode at the counter. The POS scans it to look them up and earn or redeem points.</p>
@@ -392,12 +399,6 @@ function QrStep({ onSignedOut }: { onSignedOut: () => void }) {
                     <div className="space-y-5">
                         {!expired && !used ? (
                             <>
-                                {qr.uuid ? (
-                                    <div role="group" aria-label="POS code format" className="flex justify-center gap-2">
-                                        <ClayButton type="button" compact aria-pressed={format === 'qr'} tone={format === 'qr' ? 'primary' : 'ghost'} onClick={() => setFormat('qr')}>QR</ClayButton>
-                                        <ClayButton type="button" compact aria-pressed={format === 'barcode'} tone={format === 'barcode' ? 'primary' : 'ghost'} onClick={() => setFormat('barcode')}>Barcode</ClayButton>
-                                    </div>
-                                ) : null}
                                 <PosCodePreview key={`${qr.uuid ?? qr.qr_string}-${format}`} qr={qr} format={format}
                                     accessToken={session.token} filename={`posscan-${c.member_code}`} />
                             </>
